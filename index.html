@@ -354,27 +354,95 @@ function rpt(){
  +`<tr><td style='${tl0}background:#fbf5e3;font-weight:700'>Round total (out of ${fmt(mx(0))} and ${fmt(mx(1))})</td>${cells((r,t)=>fmt(rt(r,t)),'background:#fbf5e3;font-weight:700;')}</tr></table>`
  +`<div style='margin-top:22px;color:#8a93a8;font-size:11px;text-align:center'>Judged on ${dt} · Designed by Amanullah Khan · English Department, Al-Rowad International Schools</div></div></div>`;
 }
-async function makePdf(){
- const say=t=>{['pm','pm2'].forEach(i=>{const m=$(i);if(m)m.textContent=t})};
- if(!DL||!window.html2canvas||!window.jspdf){say('PDF tools are not available here. Use Export → PDF instead.');return}
- say('Preparing PDF…');
+const NL=/[^\u0000-\u00ff]/;
+const asc=s=>String(s==null?'':s).replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[\u2013\u2014]/g,'-').replace(/\u2026/g,'...').replace(/\u00b7/g,'|');
+const allText=()=>[S.motion,S.teacher,S.cls,S.sec,S.teams[0].n,S.teams[0].m,S.teams[1].n,S.teams[1].m,S.rounds[0],S.rounds[1]].concat(S.crit.map(c=>c.n)).map(asc).join('');
+function pdfNative(jsPDF){
+ const p=new jsPDF({unit:'mm',format:'a4'}),W=210,M=14,CW=182;
+ const C={navy:[18,40,90],gold:[227,185,90],cream:[251,245,227],line:[226,216,189],mut:[93,105,133],ink:[16,34,74],a:[47,91,211],b:[197,138,20],gr:[31,122,82],rd:[184,64,47],wh:[246,241,228]};
+ const fill=c=>p.setFillColor(c[0],c[1],c[2]),ink=c=>p.setTextColor(c[0],c[1],c[2]),stroke=c=>p.setDrawColor(c[0],c[1],c[2]);
+ const R=result(),T=[0,1],col=[C.a,C.b];
+ const cut=(s,w)=>{s=asc(s);if(p.getTextWidth(s)<=w)return s;while(s.length>1&&p.getTextWidth(s+'..')>w)s=s.slice(0,-1);return s+'..'};
+ const meta=[['Date',fdate(dval())],['Teacher',S.teacher],['Class',S.cls],['Section',S.sec]].filter(x=>x[1]).map(x=>x[0]+': '+asc(x[1])).join('     ');
+ p.setFont('helvetica','normal');p.setFontSize(12);
+ const tl2=p.splitTextToSize(S.motion?'Topic: '+asc(S.motion):'Topic not set',CW);
+ p.setFontSize(9);const metaL=p.splitTextToSize(meta,CW);
+ const hh=33+tl2.length*6+metaL.length*5+3;
+ fill(C.navy);p.rect(0,0,W,hh,'F');fill(C.gold);p.rect(0,hh,W,1.6,'F');
+ ink(C.wh);p.setFontSize(9);p.text('Al-Rowad International Schools | English Department',M,11);
+ p.setFont('times','normal');p.setFontSize(26);p.text('Class Debate Results',M,23);
+ p.setFont('helvetica','normal');p.setFontSize(12);ink(C.gold);let y=32;tl2.forEach(l=>{p.text(l,M,y);y+=6});
+ p.setFontSize(9);ink(C.wh);metaL.forEach(l=>{p.text(l,M,y+1);y+=5});
+ y=hh+10;
+ fill(C.cream);stroke(C.gold);p.setLineWidth(.4);p.roundedRect(M,y,CW,30,3,3,'FD');
+ p.setFont('helvetica','bold');p.setFontSize(10);ink(C.mut);p.text(R.w==null?'Result':'Winner',W/2,y+7,{align:'center'});
+ p.setFont('times','normal');p.setFontSize(24);ink(C.ink);p.text(cut(R.h,CW-10),W/2,y+18,{align:'center'});
+ p.setFont('helvetica','normal');p.setFontSize(10);ink(C.mut);p.text(cut(R.p,CW-10),W/2,y+25,{align:'center'});
+ y+=38;
+ const lists=T.map(t=>tl(S.teams[t].m)),n=Math.max(1,lists[0].length,lists[1].length),bh=40+n*5.2;
+ if(y+bh>285){p.addPage();y=14}
+ T.forEach(t=>{const x=M+t*93,bw=89;
+  stroke(C.line);p.setLineWidth(.3);p.roundedRect(x,y,bw,bh,3,3,'S');
+  fill(col[t]);p.rect(x+1,y,bw-2,2,'F');
+  p.setFont('times','normal');p.setFontSize(15);ink(C.ink);p.text(cut(tn(t),bw-8),x+5,y+10);
+  if(S.side!=null){p.setFont('helvetica','bold');p.setFontSize(9);ink(S.side===t?C.gr:C.rd);p.text(S.side===t?'For the motion':'Against the motion',x+5,y+15.5)}
+  p.setFont('helvetica','bold');p.setFontSize(20);ink(col[t]);const sc=fmt(gt(t));p.text(sc,x+5,y+25);
+  const pw=p.getTextWidth(sc);p.setFont('helvetica','normal');p.setFontSize(9);ink(C.mut);p.text(' points',x+5+pw,y+25);
+  p.setFont('helvetica','bold');p.setFontSize(9);p.text('Students',x+5,y+32);
+  p.setFont('helvetica','normal');p.setFontSize(10);ink(C.ink);
+  (lists[t].length?lists[t]:['No names entered']).forEach((s,i)=>p.text('- '+cut(s,bw-14),x+5,y+37.5+i*5.2));
+ });
+ y+=bh+10;
+ const xs=[M,M+70,M+98,M+126,M+154],th=(S.crit.length+4)*7.5+6;
+ if(y+th>285){p.addPage();y=14}
+ fill(C.navy);p.rect(M+70,y,56,7.5,'F');p.rect(M+126,y,56,7.5,'F');
+ p.setFont('helvetica','bold');p.setFontSize(9);ink(C.wh);
+ [0,1].forEach(r=>p.text(cut('Round '+(r+1)+': '+S.rounds[r],52),M+70+r*56+28,y+5,{align:'center'}));
+ y+=7.5;
+ p.setFont('helvetica','bold');p.setFontSize(9);ink(C.mut);p.text('Criterion',M+1,y+5);
+ [0,1].forEach(r=>T.forEach(t=>{ink(col[t]);p.text(cut(tn(t),26),xs[1+r*2+t]+26,y+5,{align:'right'})}));
+ stroke(C.line);p.setLineWidth(.3);p.line(M,y+7,M+CW,y+7);y+=7;
+ const row=(label,f,bold)=>{p.setFont('helvetica',bold?'bold':'normal');p.setFontSize(10);ink(C.ink);
+  p.text(cut(label,66),M+1,y+5);
+  [0,1].forEach(r=>T.forEach(t=>p.text(String(f(r,t)),xs[1+r*2+t]+26,y+5,{align:'right'})));
+  p.line(M,y+7,M+CW,y+7);y+=7};
+ S.crit.forEach((c,i)=>row(c.n+' / '+fmt(+c.x),(r,t)=>ap(r,i)?fmt(g(r,t,i)):'-'));
+ row('Bonus or penalty',(r,t)=>fmt(adj(r,t)));
+ fill(C.cream);p.rect(M,y,CW,8,'F');
+ p.setFont('helvetica','bold');p.setFontSize(10);ink(C.ink);p.text(cut('Round total (out of '+fmt(mx(0))+' and '+fmt(mx(1))+')',66),M+1,y+5.5);
+ [0,1].forEach(r=>T.forEach(t=>p.text(fmt(rt(r,t)),xs[1+r*2+t]+26,y+5.5,{align:'right'})));
+ y+=8;
+ p.setFont('helvetica','normal');p.setFontSize(8);p.setTextColor(138,147,168);
+ p.text('Judged on '+fdate(dval())+' | Designed by Amanullah Khan | English Department, Al-Rowad International Schools',W/2,Math.min(y+12,290),{align:'center'});
+ return p;
+}
+async function pdfImage(jsPDF){
  const h=document.createElement('div');h.innerHTML=rpt();const el=h.firstElementChild;document.body.appendChild(el);
  try{
   if(document.fonts&&document.fonts.ready)await document.fonts.ready;
   const cv=await html2canvas(el,{scale:2,backgroundColor:'#ffffff',onclone:d=>{const e=d.getElementById('rp');e.style.left='0';e.style.position='absolute'}});
-  const jsPDF=window.jspdf.jsPDF,pdf=new jsPDF({unit:'mm',format:'a4'});
-  const W=210,pxH=Math.floor(cv.width*297/210);
-  for(let y=0,p=0;y<cv.height;y+=pxH,p++){
+  const pdf=new jsPDF({unit:'mm',format:'a4'}),W=210,pxH=Math.floor(cv.width*297/210);
+  for(let y=0,k=0;y<cv.height;y+=pxH,k++){
    const sl=document.createElement('canvas');sl.width=cv.width;sl.height=Math.min(pxH,cv.height-y);
    const cx=sl.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,sl.width,sl.height);
    cx.drawImage(cv,0,y,cv.width,sl.height,0,0,cv.width,sl.height);
-   if(p)pdf.addPage();
+   if(k)pdf.addPage();
    pdf.addImage(sl.toDataURL('image/jpeg',.92),'JPEG',0,0,W,sl.height*W/cv.width);
   }
+  return pdf;
+ }finally{el.remove()}
+}
+async function makePdf(){
+ const say=t=>{['pm','pm2'].forEach(i=>{const m=$(i);if(m)m.textContent=t})};
+ if(!DL){say('Downloads are not enabled in this view. Open the app in claude.ai, or use the artifact\u2019s Export \u2192 PDF.');return}
+ if(!window.jspdf){say('The PDF library did not load. Check your connection and reload, or use Export \u2192 PDF.');return}
+ say('Preparing PDF\u2026');
+ try{
+  const jsPDF=window.jspdf.jsPDF;
+  const pdf=(NL.test(allText())&&window.html2canvas)?await pdfImage(jsPDF):pdfNative(jsPDF);
   await DL.save({filename:'debate-results-'+dval()+'.pdf',data:pdf.output('blob')});
   say('PDF saved.');
- }catch(err){say(err&&err.code==='declined'?'Download cancelled.':'Could not create the PDF. Use Export → PDF instead.')}
- finally{el.remove()}
+ }catch(err){say(err&&err.code==='declined'?'Download cancelled.':'Could not save the PDF ('+((err&&(err.code||err.message))||'unknown error')+'). Use Export \u2192 PDF instead.')}
 }
 document.addEventListener('change',e=>{
  const i=e.target;
