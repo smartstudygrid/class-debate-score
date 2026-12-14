@@ -118,17 +118,52 @@ input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(227,185,90,.25)}
 th{font-size:13px;color:var(--muted);font-weight:600}
 tr:nth-child(even) td{background:rgba(127,127,127,.06)}
 tr.g td{background:rgba(227,185,90,.18)}
+@media(min-width:1181px){.wrap{max-width:1480px}}
+.layout{display:grid;grid-template-columns:230px minmax(0,1fr) 250px;gap:20px;align-items:start}
+main{min-width:0}
+.sl,.sr{position:sticky;top:calc(16px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:16px}
+.sl header{padding:22px 20px}
+.sl header h1{font-size:34px}
+.sl header::after{width:180px;height:180px}
+.sl nav{flex-direction:column;border-radius:20px;padding:8px;margin:0;overflow:visible;gap:4px}
+.sl nav button{width:100%;min-width:0;flex:none;text-align:left;padding:13px 16px;font-size:15px}
+.sr .sb{flex-direction:column;align-items:stretch;gap:12px;margin:0;padding:20px;text-align:left}
+.sr .sb div{flex:none}
+.sr .sb small{font-size:14px;opacity:.9}
+.sr .sb b{font-size:44px;display:block;line-height:1.1}
+.sr .sb .sd{display:inline-block;margin-left:8px;background:rgba(255,255,255,.18);padding:1px 10px;border-radius:999px;font-size:12px}
+.sr .sb .vs{opacity:.55;text-align:center;font-weight:600}
+.rr{display:flex;justify-content:space-between;font-size:13px;opacity:.85;margin-top:2px}
+@media(max-width:1180px){
+ .layout{grid-template-columns:1fr;gap:14px}
+ .sl{order:1;position:static}
+ .sl nav{flex-direction:row;border-radius:999px;padding:5px}
+ .sl nav button{text-align:center;padding:11px 8px;font-size:14px}
+ .sr{order:2;top:calc(8px + env(safe-area-inset-top,0px));z-index:20}
+ main{order:3}
+ .sr .sb{flex-direction:row;align-items:center;padding:10px 14px;gap:8px;text-align:center}
+ .sr .sb div{flex:1}
+ .sr .sb b{font-size:28px}
+ .sr .sb .rr{display:none}
+ .sr .sb .vs{flex:0 0 auto}
+}
+@media print{.layout{display:block}.sl nav,.sr{display:none}}
 @media print{body{background:#fff}.card{box-shadow:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
+<div class="layout">
+<aside class="sl">
 <header>
 <h1 id="ttl">Class Debate Scorer</h1>
 <p class="sub" id="mo"></p>
 </header>
 <nav id="nav"></nav>
+</aside>
 <main id="main"></main>
+<aside class="sr"><div class="sb" id="sb"></div></aside>
+</div>
 <footer>Designed by Amanullah Khan · English Department, Al-Rowad International Schools<br><span class="no">To save the results as a PDF, use the artifact’s Export → PDF.</span></footer>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -166,6 +201,9 @@ function nav(){
   $('mo').textContent=S.motion?'Motion: '+S.motion:'Set the motion and teams, then score each round.';
 }
 function sb(){
+  return [0,1].map(t=>`<div><small>${esc(tn(t))}</small>${S.side==null?'':`<small class="sd">${S.side===t?'For':'Against'}</small>`}<b>${fmt(gt(t))}</b><span class="rr"><span>Round 1: ${fmt(rt(0,t))}</span><span>Round 2: ${fmt(rt(1,t))}</span></span></div>`).join('<div class="vs">vs</div>');
+}
+function sbOld(){
   return [0,1].map(t=>`<div><small>${esc(tn(t))}</small><b>${fmt(gt(t))}</b></div>`).join('<div style="flex:0;opacity:.5">vs</div>');
 }
 function viewSetup(){
@@ -214,8 +252,7 @@ function tmAct(s){const[r,t,a]=s.split(',');const k=r+'-'+t;const o=TM[k]=TM[k]|
  else{o.used=0;o.run=false;o.b=false}}
 function beep(){try{if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);o.frequency.value=880;g.gain.value=.2;o.start();o.stop(AC.currentTime+.7)}catch(e){}}
 function viewRound(r){
-  return `<div class="sb" id="sb">${sb()}</div>
-<h2>Round ${r+1}: ${esc(S.rounds[r])}</h2><p class="sub">Score each criterion out of its maximum. Use half points if you need them.</p>
+  return `<h2>Round ${r+1}: ${esc(S.rounds[r])}</h2><p class="sub">Score each criterion out of its maximum. Use half points if you need them.</p>
 <div class="grid" style="margin-top:14px">${[0,1].map(t=>`<section class="card t${t}"><h3>${esc(tn(t))}${sideB(t)}</h3><p class="sub">${esc(S.teams[t].m)||'&nbsp;'}</p>${tmHTML(r,t)}
 ${S.crit.map((c,i)=>`<div class="row"><span>${esc(c.n)} <small>/ ${fmt(+c.x)}</small></span><div class="st"><button data-s="${r},${t},${i},-1" aria-label="Minus one">−</button><input type="number" step="0.5" min="0" max="${c.x}" data-sc="${r},${t},${i}" value="${g(r,t,i)}" aria-label="${esc(c.n)} score"><button data-s="${r},${t},${i},1" aria-label="Plus one">+</button></div></div>`).join('')}
 <div class="row"><span>Bonus or penalty <small>(−10 to +10)</small></span><div class="st"><button data-s="${r},${t},-1,-1" aria-label="Minus one">−</button><input type="number" step="0.5" min="-10" max="10" data-sc="${r},${t},-1" value="${adj(r,t)}" aria-label="Bonus or penalty"><button data-s="${r},${t},-1,1" aria-label="Plus one">+</button></div></div>
@@ -242,7 +279,7 @@ ${S.crit.map((c,i)=>`<tr><td>${esc(c.n)}</td><td class="n">${fmt(g(0,0,i)+g(1,0,
 <div class="acts"><button class="btn alt" data-tab="1">Back to Round 2</button>${DL?'<button class="btn" data-act="pdf">Download PDF</button>':''}<button class="btn alt" data-act="reset" id="rs">${armed?'Tap again to clear all scores':'Clear all scores'}</button><span class="sub" id="pm" role="status"></span></div>`;
 }
 function render(){
-  nav();
+  nav();$('sb').innerHTML=sb();
   $('main').innerHTML=tab==='setup'?viewSetup():tab==='res'?viewRes():viewRound(+tab);
 }
 function updTot(r){
