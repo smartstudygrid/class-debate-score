@@ -74,6 +74,13 @@ select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .badge.for{background:#1f7a52}.badge.ag{background:#b8402f}
 h3 .badge{margin:0 0 0 10px;font-size:12px}
 @media(prefers-reduced-motion:reduce){.coin{transition:none}}
+.crow{grid-template-columns:1fr 84px auto 40px}
+.cks{display:flex;gap:12px}
+.ck{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--muted);white-space:nowrap}
+.ck input{width:18px;height:18px;accent-color:var(--gold)}
+@media(max-width:700px){.crow{grid-template-columns:1fr 70px 40px}.crow .cks{grid-column:1/3;grid-row:2}.crow .x{grid-column:3;grid-row:1}}
+.f3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 12px}
+input[type=date]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:16px Inter,sans-serif}
 /* visual refresh */
 :root{--hero2:#2c4fa3;--ta:#2f5bd3;--tb:#c58a14;--sh:0 12px 32px -14px rgba(16,34,74,.35);--glow1:rgba(184,137,43,.22);--glow2:rgba(47,91,211,.15);--tint0:rgba(47,91,211,.09);--tint1:rgba(197,138,20,.12)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--hero2:#274a9e;--ta:#8fb2ff;--tb:#e3b95a;--sh:0 12px 32px -14px rgba(0,0,0,.6);--glow1:rgba(227,185,90,.12);--glow2:rgba(80,120,230,.22);--tint0:rgba(143,178,255,.10);--tint1:rgba(227,185,90,.10)}}
@@ -147,6 +154,7 @@ main{min-width:0}
  .sr .sb .rr{display:none}
  .sr .sb .vs{flex:0 0 auto}
 }
+@media(max-width:1180px){.sr>.btn,.sr>#pm2{display:none}}
 @media print{.layout{display:block}.sl nav,.sr{display:none}}
 @media print{body{background:#fff}.card{box-shadow:none}}
 </style>
@@ -162,7 +170,7 @@ main{min-width:0}
 <nav id="nav"></nav>
 </aside>
 <main id="main"></main>
-<aside class="sr"><div class="sb" id="sb"></div></aside>
+<aside class="sr"><div class="sb" id="sb"></div><button class="btn" data-act="pdf">Download results PDF</button><span class="sub" id="pm2" role="status"></span></aside>
 </div>
 <footer>Designed by Amanullah Khan · English Department, Al-Rowad International Schools<br><span class="no">To save the results as a PDF, use the artifact’s Export → PDF.</span></footer>
 </div>
@@ -177,16 +185,18 @@ let S=null;try{S=JSON.parse(localStorage.getItem('debate_v1')||'null')}catch(e){
 S=S||JSON.parse(JSON.stringify(D));
 S.time=S.time||[5,5];
 if(S.motion&&!TOPICS.includes(S.motion))S.custom=true;
+S.crit.forEach(c=>{if(!c.r)c.r=/rebuttal/i.test(c.n)?[false,true]:[true,true]});
 let tab='setup',armed=false;
 const save=()=>{try{localStorage.setItem('debate_v1',JSON.stringify(S))}catch(e){}};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=n=>Number.isInteger(n)?String(n):n.toFixed(1);
-const g=(r,t,c)=>+(S.s[r+'-'+t+'-'+c]||0);
+const ap=(r,c)=>{const q=S.crit[c];return !q||!q.r||q.r[r]!==false};
+const g=(r,t,c)=>ap(r,c)?+(S.s[r+'-'+t+'-'+c]||0):0;
 const adj=(r,t)=>+(S.adj[r+'-'+t]||0);
 const rt=(r,t)=>S.crit.reduce((a,_,c)=>a+g(r,t,c),0)+adj(r,t);
 const gt=t=>rt(0,t)+rt(1,t);
-const mx=()=>S.crit.reduce((a,c)=>a+(+c.x||0),0);
+const mx=r=>S.crit.reduce((a,c,i)=>a+(ap(r,i)?(+c.x||0):0),0);
 const tn=t=>S.teams[t].n||('Team '+(t?'B':'A'));
 
 function setScore(r,t,c,v){
@@ -208,7 +218,7 @@ function sbOld(){
 }
 function viewSetup(){
   return `<div class="card"><h2>The debate</h2>
-<label class="f" for="mt">Debate topic</label><select id="mt" data-tp="1"><option value="">Choose a topic…</option>${TOPICS.map((t,i)=>`<option value="${i}"${S.motion===t&&!S.custom?' selected':''}>${esc(t)}</option>`).join('')}<option value="__c"${S.custom?' selected':''}>Custom topic…</option></select>${S.custom?`<input type="text" data-f="motion" value="${esc(S.motion)}" placeholder="Type your own motion" aria-label="Custom topic" style="margin-top:8px">`:''}</div>
+<label class="f" for="mt">Debate topic</label><select id="mt" data-tp="1"><option value="">Choose a topic…</option>${TOPICS.map((t,i)=>`<option value="${i}"${S.motion===t&&!S.custom?' selected':''}>${esc(t)}</option>`).join('')}<option value="__c"${S.custom?' selected':''}>Custom topic…</option></select>${S.custom?`<input type="text" data-f="motion" value="${esc(S.motion)}" placeholder="Type your own motion" aria-label="Custom topic" style="margin-top:8px">`:''}<div class="f3"><div><label class="f" for="tc">Teacher name</label><input type="text" id="tc" data-f="teacher" value="${esc(S.teacher||'')}"></div><div><label class="f" for="cl">Class</label><input type="text" id="cl" data-f="cls" value="${esc(S.cls||'')}" placeholder="e.g. Grade 10"></div><div><label class="f" for="sc">Section</label><input type="text" id="sc" data-f="sec" value="${esc(S.sec||'')}" placeholder="e.g. B"></div><div><label class="f" for="dt">Date</label><input type="date" id="dt" data-f="date" value="${dval()}"></div></div></div>
 <div class="grid" style="margin-top:16px">${[0,1].map(t=>`<div class="card t${t}"><h3>Team ${t?'B':'A'}</h3>
 <label class="f">Team name</label><input type="text" data-f="teams.${t}.n" value="${esc(S.teams[t].n)}">
 <label class="f">Student names (separate with commas)</label><input type="text" data-f="teams.${t}.m" value="${esc(S.teams[t].m)}" placeholder="Names, separated by commas"></div>`).join('')}</div>
@@ -216,12 +226,12 @@ function viewSetup(){
 <div class="coinwrap"><div class="cwrap"><div class="coin" id="coin" style="transform:rotateY(${cd}deg)"><div class="face f0">A</div><div class="face f1">B</div></div></div>
 <div><div id="sides">${sidesHTML()}</div><div class="acts" style="margin-top:10px"><button class="btn" data-act="flip" id="flipb">${S.side==null?'Flip the coin':'Flip again'}</button>${S.side==null?'':'<button class="btn alt" data-act="swap">Swap sides</button>'}</div></div></div>
 <p class="sub" style="margin-top:10px">Blue face: ${esc(tn(0))}. Gold face: ${esc(tn(1))}.</p></div>
-<div class="card" style="margin-top:16px"><h2>Scoring criteria</h2><p class="sub">Each criterion is scored for every team in both rounds. Max points per criterion are editable.</p>
-<div style="margin-top:12px">${S.crit.map((c,i)=>`<div class="crow"><input type="text" data-f="crit.${i}.n" value="${esc(c.n)}" aria-label="Criterion name"><input type="number" min="1" data-f="crit.${i}.x" value="${c.x}" aria-label="Maximum points"><button class="x" data-act="delc" data-i="${i}" aria-label="Remove criterion">✕</button></div>`).join('')}</div>
+<div class="card" style="margin-top:16px"><h2>Scoring criteria</h2><p class="sub">Tick the rounds each criterion is used in. Rebuttal and reasoning is Round 2 only. Max points are editable.</p>
+<div style="margin-top:12px">${S.crit.map((c,i)=>`<div class="crow"><input type="text" data-f="crit.${i}.n" value="${esc(c.n)}" aria-label="Criterion name"><input type="number" min="1" data-f="crit.${i}.x" value="${c.x}" aria-label="Maximum points"><div class="cks"><label class="ck"><input type="checkbox" data-ck="${i},0"${ap(0,i)?' checked':''}> Round 1</label><label class="ck"><input type="checkbox" data-ck="${i},1"${ap(1,i)?' checked':''}> Round 2</label></div><button class="x" data-act="delc" data-i="${i}" aria-label="Remove criterion">✕</button></div>`).join('')}</div>
 <button class="btn alt sm" data-act="addc">Add criterion</button>
-<p class="sub" style="margin-top:10px">Maximum per round: <b>${fmt(mx())}</b> points, plus an optional bonus or penalty.</p></div>
+<p class="sub" style="margin-top:10px">Maximum: <b>${fmt(mx(0))}</b> in Round 1 and <b>${fmt(mx(1))}</b> in Round 2, plus an optional bonus or penalty.</p></div>
 <div class="card" style="margin-top:16px"><h2>Rounds and timing</h2>
-${[0,1].map(r=>`<label class="f">Round ${r+1} name</label><input type="text" data-f="rounds.${r}" value="${esc(S.rounds[r])}"><label class="f">Round ${r+1} speaking time per team (minutes)</label><input type="number" min="0.5" step="0.5" data-f="time.${r}" value="${S.time[r]}">`).join('')}</div>
+${[0,1].map(r=>`<label class="f">Round ${r+1} name</label><input type="text" data-f="rounds.${r}" value="${esc(S.rounds[r])}"><label class="f">${r===1?'Round 2 rebuttal time, shared by both teams (minutes)':`Round ${r+1} speaking time per team (minutes)`}</label><input type="number" min="0.5" step="0.5" data-f="time.${r}" value="${S.time[r]}">`).join('')}</div>
 <div class="acts"><button class="btn" data-tab="0">Start Round 1</button></div>`;
 }
 let cd=S.side===1?180:0,flipping=false;
@@ -244,7 +254,7 @@ const tleft=(r,t)=>{const o=TM[r+'-'+t]||{used:0,run:false,at:0};return lim(r)-o
 const clk=ms=>{const s=Math.ceil(Math.abs(ms)/1000);return (ms<0?'+':'')+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const tcls=ms=>ms<0?'over':ms<=30000?'warn':'';
 function tmHTML(r,t){const k=r+'-'+t,o=TM[k]||{},ms=tleft(r,t);
- return `<div class="tm"><span class="clk ${tcls(ms)}" id="clk-${k}" role="timer">${clk(ms)}</span><button class="btn sm" data-tm="${r},${t},go">${o.run?'Pause':'Start'}</button><button class="btn alt sm" data-tm="${r},${t},rs">Reset</button></div><p class="sub">Speaking time: ${fmt(+S.time[r]||0)} min</p>`}
+ return `<div class="tm"><span class="clk ${tcls(ms)}" id="clk-${k}" role="timer">${clk(ms)}</span><button class="btn sm" data-tm="${r},${t},go">${o.run?'Pause':'Start'}</button><button class="btn alt sm" data-tm="${r},${t},rs">Reset</button></div><p class="sub">${t==='s'?'One clock for both teams: ':'Speaking time: '}${fmt(+S.time[r]||0)} min${t==='s'?' in total':' per team'}</p>`}
 function tmAct(s){const[r,t,a]=s.split(',');const k=r+'-'+t;const o=TM[k]=TM[k]||{used:0,run:false,at:0,b:false};
  if(a==='go'){if(o.run){o.used+=Date.now()-o.at;o.run=false}else{
   for(const j in TM){const p=TM[j];if(p.run){p.used+=Date.now()-p.at;p.run=false}}
@@ -252,11 +262,11 @@ function tmAct(s){const[r,t,a]=s.split(',');const k=r+'-'+t;const o=TM[k]=TM[k]|
  else{o.used=0;o.run=false;o.b=false}}
 function beep(){try{if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);o.frequency.value=880;g.gain.value=.2;o.start();o.stop(AC.currentTime+.7)}catch(e){}}
 function viewRound(r){
-  return `<h2>Round ${r+1}: ${esc(S.rounds[r])}</h2><p class="sub">Score each criterion out of its maximum. Use half points if you need them.</p>
-<div class="grid" style="margin-top:14px">${[0,1].map(t=>`<section class="card t${t}"><h3>${esc(tn(t))}${sideB(t)}</h3><p class="sub">${esc(S.teams[t].m)||'&nbsp;'}</p>${tmHTML(r,t)}
-${S.crit.map((c,i)=>`<div class="row"><span>${esc(c.n)} <small>/ ${fmt(+c.x)}</small></span><div class="st"><button data-s="${r},${t},${i},-1" aria-label="Minus one">−</button><input type="number" step="0.5" min="0" max="${c.x}" data-sc="${r},${t},${i}" value="${g(r,t,i)}" aria-label="${esc(c.n)} score"><button data-s="${r},${t},${i},1" aria-label="Plus one">+</button></div></div>`).join('')}
+  return `<h2>Round ${r+1}: ${esc(S.rounds[r])}</h2><p class="sub">Score each criterion out of its maximum. Use half points if you need them.</p>${r===1?`<div class="card" style="margin-top:14px"><h3>Rebuttal timer</h3>${tmHTML(1,'s')}</div>`:''}
+<div class="grid" style="margin-top:14px">${[0,1].map(t=>`<section class="card t${t}"><h3>${esc(tn(t))}${sideB(t)}</h3><p class="sub">${esc(S.teams[t].m)||'&nbsp;'}</p>${r===1?'':tmHTML(r,t)}
+${S.crit.map((c,i)=>!ap(r,i)?'':`<div class="row"><span>${esc(c.n)} <small>/ ${fmt(+c.x)}</small></span><div class="st"><button data-s="${r},${t},${i},-1" aria-label="Minus one">−</button><input type="number" step="0.5" min="0" max="${c.x}" data-sc="${r},${t},${i}" value="${g(r,t,i)}" aria-label="${esc(c.n)} score"><button data-s="${r},${t},${i},1" aria-label="Plus one">+</button></div></div>`).join('')}
 <div class="row"><span>Bonus or penalty <small>(−10 to +10)</small></span><div class="st"><button data-s="${r},${t},-1,-1" aria-label="Minus one">−</button><input type="number" step="0.5" min="-10" max="10" data-sc="${r},${t},-1" value="${adj(r,t)}" aria-label="Bonus or penalty"><button data-s="${r},${t},-1,1" aria-label="Plus one">+</button></div></div>
-<div class="tot"><span>Round total <small class="sub">/ ${fmt(mx())}</small></span><b id="tot-${r}-${t}">${fmt(rt(r,t))}</b></div></section>`).join('')}</div>
+<div class="tot"><span>Round total <small class="sub">/ ${fmt(mx(r))}</small></span><b id="tot-${r}-${t}">${fmt(rt(r,t))}</b></div></section>`).join('')}</div>
 <div class="acts"><button class="btn alt" data-tab="${r?'0':'setup'}">${r?'Back to Round 1':'Back to setup'}</button><button class="btn" data-tab="${r?'res':'1'}">${r?'See results':'Next: Round 2'}</button></div>`;
 }
 function result(){
@@ -274,9 +284,9 @@ function viewRes(){
 ${[0,1].map(r=>`<tr><td>Round ${r+1}: ${esc(S.rounds[r])}</td><td class="n">${fmt(rt(r,0))}</td><td class="n">${fmt(rt(r,1))}</td></tr>`).join('')}
 <tr class="g"><td><b>Final total</b></td><td class="n">${fmt(gt(0))}</td><td class="n">${fmt(gt(1))}</td></tr></table></div>
 <div class="card" style="margin-top:16px"><h2>By criterion</h2><p class="sub">Both rounds combined.</p><table>
-${S.crit.map((c,i)=>`<tr><td>${esc(c.n)}</td><td class="n">${fmt(g(0,0,i)+g(1,0,i))}</td><td class="n">${fmt(g(0,1,i)+g(1,1,i))}</td></tr>`).join('')}
+${S.crit.map((c,i)=>`<tr><td>${esc(c.n)}${ap(0,i)&&ap(1,i)?'':` <small class="sub">(${ap(1,i)?'Round 2 only':ap(0,i)?'Round 1 only':'not used'})</small>`}</td><td class="n">${fmt(g(0,0,i)+g(1,0,i))}</td><td class="n">${fmt(g(0,1,i)+g(1,1,i))}</td></tr>`).join('')}
 <tr><td>Bonus and penalties</td><td class="n">${fmt(adj(0,0)+adj(1,0))}</td><td class="n">${fmt(adj(0,1)+adj(1,1))}</td></tr></table></div>
-<div class="acts"><button class="btn alt" data-tab="1">Back to Round 2</button>${DL?'<button class="btn" data-act="pdf">Download PDF</button>':''}<button class="btn alt" data-act="reset" id="rs">${armed?'Tap again to clear all scores':'Clear all scores'}</button><span class="sub" id="pm" role="status"></span></div>`;
+<div class="acts"><button class="btn alt" data-tab="1">Back to Round 2</button><button class="btn" data-act="pdf">Download PDF</button><button class="btn alt" data-act="reset" id="rs">${armed?'Tap again to clear all scores':'Clear all scores'}</button><span class="sub" id="pm" role="status"></span></div>`;
 }
 function render(){
   nav();$('sb').innerHTML=sb();
@@ -295,7 +305,7 @@ document.addEventListener('click',e=>{
   if(d.act==='flip'){flip();return}
   if(d.act==='swap'){if(S.side!=null&&!flipping){S.side=1-S.side;cd+=180;save();render()}return}
   if(d.s){const[r,t,c,k]=d.s.split(',').map(Number);const cur=c<0?adj(r,t):g(r,t,c);setScore(r,t,c,cur+k);render();return}
-  if(d.act==='addc'){S.crit.push({n:'New criterion',x:10});save();render()}
+  if(d.act==='addc'){S.crit.push({n:'New criterion',x:10,r:[true,true]});save();render()}
   if(d.act==='delc'&&S.crit.length>1){
     const i=+d.i,n={};
     for(const k in S.s){const[r,t,c]=k.split('-').map(Number);if(c<i)n[k]=S.s[k];else if(c>i)n[r+'-'+t+'-'+(c-1)]=S.s[k]}
@@ -318,30 +328,34 @@ document.addEventListener('input',e=>{
   if(d.sc){const[r,t,c]=d.sc.split(',').map(Number);setScore(r,t,c,parseFloat(i.value)||0);updTot(r)}
 });
 let DL=null;
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dval=()=>S.date||today();
+const fdate=v=>{const[p,q,r]=String(v).split('-').map(Number);return new Date(p,q-1,r).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})};
 try{if(window.claude)claude.use('downloads').then(x=>{DL=x;if(tab==='res')render()}).catch(()=>{})}catch(e){}
 const tl=s=>String(s||'').split(/[,،]/).map(x=>x.trim()).filter(Boolean);
 function rpt(){
  const R=result(),T=[0,1],col=['#2f5bd3','#c58a14'];
- const dt=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+ const dt=fdate(dval());
+ const meta=[['Date',dt],['Teacher',S.teacher],['Class',S.cls],['Section',S.sec]].filter(x=>x[1]).map(x=>`<span><span style='opacity:.7'>${x[0]}:</span> ${esc(x[1])}</span>`).join('');
  const td='padding:7px 10px;border-bottom:1px solid #e6dcc2;text-align:right;';
  const tl0=td+'text-align:left;';
  const nm=t=>{const l=tl(S.teams[t].m);return l.length?l.map(x=>`<li style='margin:2px 0'>${esc(x)}</li>`).join(''):`<li style='color:#8a93a8;list-style:none'>No names entered</li>`};
  const box=t=>`<div style='flex:1;border:1px solid #e6dcc2;border-top:6px solid ${col[t]};border-radius:10px;padding:14px 16px'><div style='font:26px Instrument Serif,Georgia,serif'>${esc(tn(t))}</div>${S.side==null?'':`<div style='font-weight:600;color:${S.side===t?'#1f7a52':'#b8402f'}'>${S.side===t?'For the motion':'Against the motion'}</div>`}<div style='font:700 28px/1.2 monospace;color:${col[t]}'>${fmt(gt(t))}<span style='font:13px Inter,Arial,sans-serif;color:#5d6985'> points</span></div><div style='margin-top:8px;font-weight:600;color:#5d6985'>Students</div><ul style='margin:4px 0 0 18px;padding:0'>${nm(t)}</ul></div>`;
  const cells=(f,x)=>[0,1].map(r=>T.map(t=>`<td style='${td}${x||''}'>${f(r,t)}</td>`).join('')).join('');
  return `<div id='rp' style='position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#10224a;font:13px/1.45 Inter,Arial,sans-serif'>`
- +`<div style='background:#12285a;color:#f6f1e4;padding:28px 36px;border-bottom:6px solid #e3b95a'><div style='font-size:12px;opacity:.8'>Al-Rowad International Schools · English Department</div><div style='font:40px/1.1 Instrument Serif,Georgia,serif;margin-top:6px'>Class Debate Results</div><div style='margin-top:8px;font-size:15px;color:#e3b95a'>${S.motion?'Topic: '+esc(S.motion):'Topic not set'}</div></div>`
+ +`<div style='background:#12285a;color:#f6f1e4;padding:28px 36px;border-bottom:6px solid #e3b95a'><div style='font-size:12px;opacity:.8'>Al-Rowad International Schools · English Department</div><div style='font:40px/1.1 Instrument Serif,Georgia,serif;margin-top:6px'>Class Debate Results</div><div style='margin-top:8px;font-size:15px;color:#e3b95a'>${S.motion?'Topic: '+esc(S.motion):'Topic not set'}</div><div style='margin-top:12px;font-size:13px;display:flex;flex-wrap:wrap;gap:6px 24px'>${meta}</div></div>`
  +`<div style='padding:24px 36px 28px'>`
  +`<div style='background:#fbf5e3;border:1px solid #e3b95a;border-radius:12px;padding:16px;text-align:center;margin-bottom:16px'><div style='color:#8a6a1f;font-weight:600'>${R.w==null?'Result':'Winner'}</div><div style='font:40px Instrument Serif,Georgia,serif;color:#12285a'>${esc(R.h)}</div><div style='color:#5d6985'>${esc(R.p)}</div></div>`
  +`<div style='display:flex;gap:16px'>${box(0)}${box(1)}</div>`
  +`<table style='width:100%;border-collapse:collapse;margin-top:18px'><tr><th style='${tl0}'></th>${[0,1].map(r=>`<th colspan='2' style='${td}text-align:center;background:#12285a;color:#f6f1e4'>Round ${r+1}: ${esc(S.rounds[r])}</th>`).join('')}</tr>`
  +`<tr><th style='${tl0}'>Criterion</th>${[0,1].map(r=>T.map(t=>`<th style='${td}color:${col[t]}'>${esc(tn(t))}</th>`).join('')).join('')}</tr>`
- +S.crit.map((c,i)=>`<tr><td style='${tl0}'>${esc(c.n)} <span style='color:#8a93a8'>/ ${fmt(+c.x)}</span></td>${cells((r,t)=>fmt(g(r,t,i)))}</tr>`).join('')
+ +S.crit.map((c,i)=>`<tr><td style='${tl0}'>${esc(c.n)} <span style='color:#8a93a8'>/ ${fmt(+c.x)}</span></td>${cells((r,t)=>ap(r,i)?fmt(g(r,t,i)):'–')}</tr>`).join('')
  +`<tr><td style='${tl0}'>Bonus or penalty</td>${cells((r,t)=>fmt(adj(r,t)))}</tr>`
- +`<tr><td style='${tl0}background:#fbf5e3;font-weight:700'>Round total (out of ${fmt(mx())})</td>${cells((r,t)=>fmt(rt(r,t)),'background:#fbf5e3;font-weight:700;')}</tr></table>`
+ +`<tr><td style='${tl0}background:#fbf5e3;font-weight:700'>Round total (out of ${fmt(mx(0))} and ${fmt(mx(1))})</td>${cells((r,t)=>fmt(rt(r,t)),'background:#fbf5e3;font-weight:700;')}</tr></table>`
  +`<div style='margin-top:22px;color:#8a93a8;font-size:11px;text-align:center'>Judged on ${dt} · Designed by Amanullah Khan · English Department, Al-Rowad International Schools</div></div></div>`;
 }
 async function makePdf(){
- const say=t=>{const m=$('pm');if(m)m.textContent=t};
+ const say=t=>{['pm','pm2'].forEach(i=>{const m=$(i);if(m)m.textContent=t})};
  if(!DL||!window.html2canvas||!window.jspdf){say('PDF tools are not available here. Use Export → PDF instead.');return}
  say('Preparing PDF…');
  const h=document.createElement('div');h.innerHTML=rpt();const el=h.firstElementChild;document.body.appendChild(el);
@@ -357,13 +371,14 @@ async function makePdf(){
    if(p)pdf.addPage();
    pdf.addImage(sl.toDataURL('image/jpeg',.92),'JPEG',0,0,W,sl.height*W/cv.width);
   }
-  await DL.save({filename:'debate-results.pdf',data:pdf.output('blob')});
+  await DL.save({filename:'debate-results-'+dval()+'.pdf',data:pdf.output('blob')});
   say('PDF saved.');
  }catch(err){say(err&&err.code==='declined'?'Download cancelled.':'Could not create the PDF. Use Export → PDF instead.')}
  finally{el.remove()}
 }
 document.addEventListener('change',e=>{
  const i=e.target;
+ if(i.dataset.ck){const[ci,r]=i.dataset.ck.split(',').map(Number),q=S.crit[ci];q.r=q.r||[true,true];q.r[r]=i.checked;save();render();return}
  if(i.dataset.tp){const v=i.value;
   if(v==='__c'){S.custom=true;S.motion=''}else{S.custom=false;S.motion=v===''?'':TOPICS[+v]}
   save();render();
